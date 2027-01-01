@@ -1,0 +1,422 @@
+<!--
+title: Docs — eikobar
+description: The eikobar model: the Bars bar symbol, ToBars and FromBars projections, the LossReport, Code 128, EAN-13, UPC-A and Code 39 encodation, SVG and eikogram projections, and diagnostic codes.
+nav: docs
+-->
+<div class="container">
+  <header class="page-head">
+    <p class="eyebrow">Docs</p>
+    <h1>The Eikobar Bar Symbol Model</h1>
+    <p class="lede">
+      <code>eikobar</code> is the format-neutral super-model for linear (1-D)
+      bar codes. Symbologies are encodings of one shared symbol: the
+      <code>Bars</code>. This guide covers what the model holds, the
+      projection contract, the four implemented symbologies, the projections
+      and the diagnostics.
+    </p>
+  </header>
+
+  <div class="doc-grid">
+    <article class="prose">
+      <h2 id="model">The <code>Bars</code> super-model</h2>
+      <p>
+        A <code>Bars</code> is the resolved linear symbol. It carries the
+        symbology that produced it, the payload text, the dark/light module
+        row, the quiet zone on each side and the check value:
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>field</th><th>type</th><th>meaning</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>symbology</code></td><td><code>Symbology</code></td><td><code>Code128</code>, <code>Ean13</code>, <code>UpcA</code> or <code>Code39</code>; each carries its title, standard and minimum quiet zone.</td></tr>
+            <tr><td><code>data</code></td><td><code>String</code></td><td>The payload text the symbol was encoded from.</td></tr>
+            <tr><td><code>modules</code></td><td><code>Vec&lt;bool&gt;</code></td><td>The resolved module row of the symbol itself; <code>true</code> is a dark module (a bar). The quiet zone is not part of this buffer.</td></tr>
+            <tr><td><code>quiet_zone</code></td><td><code>QuietZone</code></td><td><code>left</code> and <code>right</code> light modules; metadata that projections apply around the module row.</td></tr>
+            <tr><td><code>checksum</code></td><td><code>Option&lt;Checksum&gt;</code></td><td>The check value the symbol carries: <code>Modulo10</code> for EAN-13 and UPC-A, <code>Modulo103</code> for Code 128, none for basic Code 39.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        <code>Bars::new</code> validates its parts: the module row must be
+        non-empty (<code>empty-modules</code>), the quiet zone must cover the
+        symbology minimum (<code>quiet-zone</code>), and the checksum
+        algorithm must be the one the symbology carries
+        (<code>checksum-algorithm</code>).
+      </p>
+      <p>
+        The element structure is derived from the module row by run-length
+        encoding: <code>Bars::elements()</code> returns the adjacent runs as
+        <code>Element { dark, modules }</code>, and
+        <code>Bars::element_count()</code> counts them. The width accessors
+        are <code>width()</code> (modules, quiet zone excluded) and
+        <code>total_width()</code> (both quiet zones included);
+        <code>to_module_string()</code> returns <code>1</code>/<code>0</code>
+        and <code>to_ascii()</code> returns <code>#</code>/<code>.</code>.
+      </p>
+      <pre><code>use eikobar::{Bars, QuietZone, Symbology, ToBars, Code39};
+
+let symbol = Code39::encode("A").unwrap();
+let bars: Bars = symbol.to_bars().unwrap();
+assert_eq!(bars.width(), 47);
+assert_eq!(bars.total_width(), 67); // quiet zone 10/10</code></pre>
+
+      <h2 id="projection">The projection contract</h2>
+      <p>
+        A format model implements <code>ToBars</code> and <code>FromBars</code>:
+      </p>
+      <pre><code>pub trait ToBars {
+    fn to_bars(&self) -&gt; Result&lt;Bars, LossReport&gt;;
+}
+
+pub trait FromBars: Sized {
+    fn from_bars(bars: &amp;Bars) -&gt; Result&lt;Self, LossReport&gt;;
+}</code></pre>
+      <p>
+        Every projection answers with a <code>LossReport</code>. The report
+        is empty when the projection is faithful and carries one
+        <code>LossEntry</code> — a machine-readable <code>code</code> and a
+        human-readable <code>detail</code> — per loss when it is loud. It
+        doubles as the projection error, and <code>Display</code> renders it
+        as <code>code: detail</code> separated by semicolons; it implements
+        <code>std::error::Error</code>.
+      </p>
+      <p>
+        The symbology encoders in this crate implement the same contract:
+        each encoded symbol projects into a <code>Bars</code> through
+        <code>ToBars</code>, and <code>FromBars</code> validates and decodes a
+        <code>Bars</code> back — symbology, quiet zone, length, guard patterns
+        or stop pattern, check value and payload.
+      </p>
+      <pre><code>use eikobar::{Code128, FromBars, ToBars};
+
+let symbol = Code128::encode("HELLO").unwrap();
+let bars = symbol.to_bars().unwrap();
+assert_eq!(bars.symbology, eikobar::Symbology::Code128);
+assert_eq!(Code128::from_bars(&bars).unwrap(), symbol);
+
+// A symbol of another symbology is a loud refusal.
+let ean = eikobar::Ean13::encode("5901234123457").unwrap().to_bars().unwrap();
+assert_eq!(Code128::from_bars(&ean).unwrap_err().code(), Some("symbology"));</code></pre>
+
+      <h2 id="quiet-zones">Quiet zones</h2>
+      <p>
+        The quiet zone is metadata, not part of the module row. The minimum
+        for each symbology follows its standard:
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>symbology</th><th>left</th><th>right</th><th>basis</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Code 128</td><td>10</td><td>10</td><td>ISO/IEC 15417 minimum quiet zone, 10X each side</td></tr>
+            <tr><td>EAN-13</td><td>11</td><td>7</td><td>GS1 General Specifications (the left margin holds the outside first digit)</td></tr>
+            <tr><td>UPC-A</td><td>9</td><td>9</td><td>GS1 General Specifications</td></tr>
+            <tr><td>Code 39</td><td>10</td><td>10</td><td>ISO/IEC 16388 minimum quiet zone, 10X each side</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        <code>QuietZone::covers</code> compares side-wise:
+        <code>QuietZone::new(12, 9)</code> covers the EAN-13 minimum
+        <code>11/7</code>, while <code>10/7</code> does not. The decoders
+        accept any quiet zone that covers the minimum and refuse a narrower
+        one.
+      </p>
+
+      <h2 id="code128">Code 128</h2>
+      <p>
+        Code 128 (ISO/IEC 15417) encodes ASCII with three character sets. Each
+        symbol value other than the stop pattern is three bars and three
+        spaces — six elements, 11 modules — and the stop pattern is seven
+        elements, 13 modules.
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>set</th><th>repertoire</th><th>values</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>A</td><td>ASCII 32–95</td><td>0–63</td></tr>
+            <tr><td>A</td><td>ASCII 0–31 (controls)</td><td>64–95</td></tr>
+            <tr><td>B</td><td>ASCII 32–127</td><td>0–95</td></tr>
+            <tr><td>C</td><td>digit pairs <code>00</code>–<code>99</code></td><td>0–99</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        Values 96–102 are function symbols: FNC3 (96), FNC2 (97), SHIFT (98),
+        Code C latch (99), Code B latch (100), Code A latch (101) and FNC1
+        (102). Start A is 103, Start B 104, Start C 105 and the stop pattern is
+        106. The encoder emits SHIFT and the Code A/B/C latches; FNC symbols
+        are not part of the basic data model and are reported as
+        <code>unsupported-symbol</code> on decode.
+      </p>
+      <h3 id="code128-auto">Automatic set selection</h3>
+      <p>
+        <code>Code128::encode</code> runs a backward dynamic program over the
+        three sets and returns the symbol sequence with the fewest symbols.
+        SHIFT carries an isolated character of the other set, a latch carries
+        a run, and set C carries digit runs of two or more digits. On an equal
+        symbol count the start preference is Start B, then Start A, then
+        Start C; within a set the preference is staying in the set, then
+        SHIFT, then a latch.
+      </p>
+      <pre><code>use eikobar::{Code128, Code128Set};
+
+let digits = Code128::encode("123456").unwrap();
+assert_eq!(digits.start_set(), Code128Set::C);
+assert_eq!(digits.symbols(), &amp;[12, 34, 56]);
+
+let hello = Code128::encode("HELLO").unwrap();
+assert_eq!(hello.start_set(), Code128Set::B);
+assert_eq!(hello.symbols(), &amp;[40, 37, 44, 44, 47]);
+assert_eq!(hello.checksum(), 40);
+
+let mixed = Code128::encode("A123456B").unwrap();
+assert_eq!(mixed.symbols(), &amp;[33, 99, 12, 34, 56, 100, 34]);</code></pre>
+      <h3 id="code128-check">Check symbol</h3>
+      <p>
+        The check symbol is the weighted sum of the start symbol and the data
+        symbols modulo 103: <code>(start + Σ i·vᵢ) mod 103</code>, with
+        <code>i</code> counting from 1. The check symbol is emitted before the
+        13-module stop pattern.
+      </p>
+      <pre><code>use eikobar::code128::{checksum, START_B, START_C};
+
+// HELLO in set B: 104 + 40 + 2·37 + 3·44 + 4·44 + 5·47 = 761 = 7·103 + 40.
+assert_eq!(checksum(START_B, &amp;[40, 37, 44, 44, 47]), 40);
+
+// 123456 in set C: 105 + 12 + 2·34 + 3·56 = 353 = 3·103 + 44.
+assert_eq!(checksum(START_C, &amp;[12, 34, 56]), 44);</code></pre>
+      <h3 id="code128-patterns">Patterns and constants</h3>
+      <p>
+        <code>eikobar::code128::SYMBOL_PATTERNS</code> holds the 106 element
+        width patterns (values 0–105) and <code>STOP_PATTERN</code> the seven
+        widths of the stop pattern. <code>symbol_modules(value)</code>
+        returns the 11-module pattern of a value and <code>stop_modules()</code>
+        the 13-module stop pattern. For example Start B is
+        <code>11010010000</code> and the stop pattern is
+        <code>1100011101011</code>.
+      </p>
+
+      <h2 id="ean13">EAN-13</h2>
+      <p>
+        EAN-13 (ISO/IEC 15420; GS1 General Specifications) is 95 modules:
+        a start guard <code>101</code>, six seven-module left digits, the
+        centre guard <code>01010</code>, six seven-module right digits and
+        the end guard <code>101</code>. The thirteenth digit is not drawn
+        directly: it is encoded by the L/G parity of the six left digits.
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>first digit</th><th>left parity</th><th>first digit</th><th>left parity</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>0</td><td><code>LLLLLL</code></td><td>5</td><td><code>LGGLLG</code></td></tr>
+            <tr><td>1</td><td><code>LLGLGG</code></td><td>6</td><td><code>LGGGLL</code></td></tr>
+            <tr><td>2</td><td><code>LLGGLG</code></td><td>7</td><td><code>LGLGLG</code></td></tr>
+            <tr><td>3</td><td><code>LLGGGL</code></td><td>8</td><td><code>LGLGGL</code></td></tr>
+            <tr><td>4</td><td><code>LGLLGG</code></td><td>9</td><td><code>LGGLGL</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        The ten L (odd parity) digit patterns are the standard's table; the
+        R pattern of a digit is the seven-bit complement of its L pattern,
+        and the G pattern is the reverse of the R pattern. The GS1 modulo-10
+        check digit weights the data digits 1, 3, 1, 3, … from the leftmost
+        digit.
+      </p>
+      <pre><code>use eikobar::{Ean13, ToBars};
+
+// 12 data digits: the check digit is computed (7).
+let ean = Ean13::encode("590123412345").unwrap();
+assert_eq!(ean.as_string(), "5901234123457");
+assert_eq!(ean.check_digit(), 7);
+assert_eq!(ean.parity(), "LGGLLG");
+
+// 13 digits: the check digit is verified.
+assert_eq!(Ean13::encode("5901234123457").unwrap(), ean);
+
+// 95 modules, quiet zone 11 left / 7 right, check algorithm Modulo10.
+let bars = ean.to_bars().unwrap();
+assert_eq!(bars.width(), 95);
+assert_eq!(bars.total_width(), 113);</code></pre>
+      <p>
+        The reference <code>5901234123457</code> encodes to
+        <code id="ean13-modules">10100010110100111011001100100110111101001110101010110011011011001000010101110010011101000100101</code>.
+      </p>
+
+      <h2 id="upca">UPC-A</h2>
+      <p>
+        UPC-A (GS1 General Specifications) is also 95 modules with the same
+        guards, but its 12 digits use no parity: the six left digits are all L
+        patterns and the six right digits all R patterns. The check digit
+        weights the eleven data digits 3, 1, 3, 1, … from the leftmost digit.
+        The quiet zone is nine modules on each side.
+      </p>
+      <pre><code>use eikobar::{ToBars, UpcA};
+
+let upc = UpcA::encode("03600029145").unwrap();
+assert_eq!(upc.as_string(), "036000291452");
+assert_eq!(upc.check_digit(), 2);
+assert_eq!(upc.to_bars().unwrap().total_width(), 113); // 9 + 95 + 9</code></pre>
+
+      <h2 id="code39">Code 39</h2>
+      <p>
+        Basic Code 39 (ISO/IEC 16388) encodes 43 characters —
+        <code>0-9</code>, <code>A-Z</code> and <code>- . space $ / + %</code>
+        — as nine elements per character (five bars and four spaces), three
+        of them wide and six narrow, followed by a one-module inter-character
+        gap. The <code>*</code> character delimits the symbol at both ends.
+      </p>
+      <p>
+        This crate implements the basic form: wide elements are 3 modules and
+        narrow elements 1 module (a 3:1 ratio, inside the 2.0–3.0 range the
+        standard permits). The optional modulo-43 check character and the
+        extended (full ASCII) mapping are not applied, so
+        <code>bars.checksum</code> is <code>None</code>.
+      </p>
+      <pre><code>use eikobar::{Code39, ToBars};
+
+let code39 = Code39::encode("A").unwrap();
+assert_eq!(code39.width(), 47); // 15 + 1 + 15 + 1 + 15
+assert_eq!(
+    code39.to_module_string(),
+    "10001011101110101110101000101110100010111011101"
+);
+assert_eq!(code39.to_bars().unwrap().total_width(), 67); // quiet zone 10/10</code></pre>
+
+      <h2 id="diagnostics">Validation and diagnostics</h2>
+      <p>
+        Encoders and decoders never guess. A failure is a
+        <code>LossReport</code> whose first entry carries a stable code:
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>code</th><th>meaning</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>empty-data</code></td><td>No data symbols or empty payload.</td></tr>
+            <tr><td><code>invalid-character</code></td><td>Character outside the symbology's repertoire, or a Code 39 pattern that is no character.</td></tr>
+            <tr><td><code>invalid-length</code></td><td>Wrong digit count, module count or element count.</td></tr>
+            <tr><td><code>checksum</code></td><td>Check digit or check symbol disagrees with the computed value.</td></tr>
+            <tr><td><code>symbology</code></td><td>The <code>Bars</code> belongs to another symbology.</td></tr>
+            <tr><td><code>quiet-zone</code></td><td>Quiet zone narrower than the standard's minimum.</td></tr>
+            <tr><td><code>empty-modules</code></td><td><code>Bars::new</code> given an empty module row.</td></tr>
+            <tr><td><code>checksum-algorithm</code></td><td><code>Bars::new</code> given a check value the symbology does not carry.</td></tr>
+            <tr><td><code>guard</code></td><td>Missing EAN-13 / UPC-A start, centre or end guard.</td></tr>
+            <tr><td><code>invalid-digit</code></td><td>Seven modules that are no digit pattern.</td></tr>
+            <tr><td><code>invalid-parity</code></td><td>EAN-13 left parity that encodes no first digit.</td></tr>
+            <tr><td><code>start-symbol</code>, <code>stop-symbol</code></td><td>Code 128 start or stop pattern not found.</td></tr>
+            <tr><td><code>start-stop</code></td><td>Code 39 <code>*</code> delimiter missing.</td></tr>
+            <tr><td><code>invalid-symbol</code>, <code>unsupported-symbol</code></td><td>Code 128 symbol value invalid in the active set, or an FNC the model does not carry.</td></tr>
+            <tr><td><code>shift</code></td><td>Code 128 SHIFT not followed by a data symbol.</td></tr>
+            <tr><td><code>invalid-element</code>, <code>intercharacter-gap</code></td><td>Code 39 element width or gap outside the basic form.</td></tr>
+            <tr><td><code>invalid-option</code>, <code>invalid-colour</code></td><td>Invalid SVG or drawing option.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <pre><code>use eikobar::Ean13;
+
+let report = Ean13::encode("5901234123458").unwrap_err();
+assert_eq!(report.code(), Some("checksum"));
+assert_eq!(report.first().unwrap().detail, "EAN-13 check digit is 8, computed 7");
+assert!(!report.is_faithful());
+
+let short = Ean13::encode("59012341234").unwrap_err();
+assert_eq!(short.code(), Some("invalid-length"));</code></pre>
+
+      <h2 id="projections">Projections</h2>
+      <h3 id="svg">SVG</h3>
+      <p>
+        <code>to_svg(&amp;bars, &amp;SvgOptions)</code> renders one
+        <code>&lt;rect&gt;</code> per dark element on a module-unit
+        <code>viewBox</code> that includes both quiet zones, scaled by
+        <code>module_size</code> (default 2) and <code>bar_height</code>
+        modules tall (default 40). The colours are validated as
+        <code>#RGB</code> or <code>#RRGGBB</code>. The output is identical for
+        identical inputs.
+      </p>
+      <pre><code>use eikobar::{to_svg, Code128, SvgOptions, ToBars};
+
+let bars = Code128::encode("HELLO").unwrap().to_bars().unwrap();
+let svg = to_svg(&amp;bars, &amp;SvgOptions::default()).unwrap();
+assert!(svg.starts_with("&lt;svg"));
+assert!(svg.contains("viewBox=\"0 0 110 40\"")); // 10 + 90 + 10 modules</code></pre>
+      <h3 id="document">Label sheets</h3>
+      <p>
+        <code>BarDocument</code> collects bar symbols with optional captions;
+        <code>document_to_svg</code> lays them out as a label sheet with an
+        optional title. Titles and captions are XML-escaped.
+      </p>
+      <pre><code>use eikobar::{document_to_svg, BarDocument, Code128, SvgOptions, ToBars};
+
+let mut document = BarDocument::new("Eikobar label sheet");
+document.push_with_caption(
+    Code128::encode("HELLO").unwrap().to_bars().unwrap(),
+    "(HELLO)",
+);
+let svg = document_to_svg(&amp;document, &amp;SvgOptions::default()).unwrap();
+assert!(svg.contains("(HELLO)"));</code></pre>
+      <h3 id="eikogram">Eikogram Drawing Model</h3>
+      <p>
+        With the <code>eikogram</code> feature, a <code>Bars</code> projects
+        into an <code>eikogram::Drawing</code>: a canvas in module units, a
+        light background rectangle and one dark rectangle per dark element.
+        <code>Bars</code> implements <code>eikogram::ToDrawing</code>, and
+        <code>eikobar::to_drawing(&amp;bars, &amp;DrawingOptions)</code>
+        exposes the bar height and colours. The drawing carries no symbology
+        vocabulary, so the reverse direction is not defined on
+        <code>Bars</code>.
+      </p>
+      <pre><code>// Cargo.toml: eikobar = { git = "https://github.com/eikobar/eikobar", features = ["eikogram"] }
+use eikobar::{Code39, ToBars};
+use eikobar::eikogram::{to_drawing, DrawingOptions};
+
+let bars = Code39::encode("A").unwrap().to_bars().unwrap();
+let drawing = to_drawing(&amp;bars, &amp;DrawingOptions::default()).unwrap();
+assert_eq!(drawing.canvas.width, 67.0);  // 10 + 47 + 10 modules
+assert_eq!(drawing.canvas.height, 40.0);</code></pre>
+
+      <h2 id="features">Feature flags and MSRV</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>feature</th><th>effect</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>default</td><td>None: the super-model and the encoders have no dependencies.</td></tr>
+            <tr><td><code>serde</code></td><td><code>Serialize</code> / <code>Deserialize</code> for <code>Bars</code>, <code>BarDocument</code>, <code>BarItem</code>, <code>Symbology</code>, <code>QuietZone</code>, <code>Element</code>, <code>Checksum</code>, <code>ChecksumAlgorithm</code>, <code>LossReport</code> and <code>SvgOptions</code>.</td></tr>
+            <tr><td><code>eikogram</code></td><td>The <code>Bars</code> → <code>eikogram::Drawing</code> projection.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        Minimum supported Rust version: <strong>1.73</strong>, edition 2021.
+        The CI suite checks formatting, clippy with <code>-D warnings</code>
+        and the tests for the default, <code>serde</code>,
+        <code>eikogram</code> and all-features sets, on stable and on 1.73.
+      </p>
+
+      <h2 id="boundaries">Boundaries</h2>
+      <p>
+        <code>eikobar</code> is pure data and deterministic computation: no
+        I/O, no serialization unless the <code>serde</code> feature is on.
+        Vector drawing belongs to
+        <a href="https://www.eikogram.org/" rel="noopener" target="_blank">eikogram</a>,
+        rasterization to
+        <a href="https://www.eikopixel.org/" rel="noopener" target="_blank">eikopixel</a>,
+        and the two-dimensional matrix family to
+        <a href="https://www.eikomatrix.org/" rel="noopener" target="_blank">eikomatrix</a>.
+        PDF417 and the stacked symbols are not part of this crate — see the
+        <a href="/roadmap/">roadmap</a>.
+      </p>
+    </article>
+  </div>
+</div>

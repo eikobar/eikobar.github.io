@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{title}}</title>
+    <meta name="description" content="{{description}}" />
+    {{canonical}}<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="theme-color" content="#b3361f" />
+    {{robots}}<meta property="og:type" content="website" />
+    <meta property="og:site_name" content="eikobar" />
+    <meta property="og:title" content="{{title}}" />
+    <meta property="og:description" content="{{description}}" />
+    {{og_url}}<meta name="twitter:card" content="summary" />
+    <script>
+      (function () {
+        try {
+          var stored = localStorage.getItem('eikobar-theme');
+          if (stored === 'dark' || stored === 'light') {
+            document.documentElement.setAttribute('data-theme', stored);
+          }
+        } catch (e) {
+          /* localStorage unavailable; the system preference applies via CSS */
+        }
+      })();
+    </script>
+    <link rel="stylesheet" href="/assets/brand.css" />
+    <script src="/assets/theme.js" defer></script>
+  </head>
+  <body>
+    <a href="#main" class="skip-link">Skip to content</a>
+    {{nav}}
+    <main id="main">
+{{content}}
+    </main>
+    {{footer}}
+  </body>
+</html>

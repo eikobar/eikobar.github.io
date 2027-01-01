@@ -1,0 +1,147 @@
+<!--
+title: Roadmap — eikobar
+description: What the eikobar crate implements today — the Bars super-model, ToBars / FromBars, Code 128, EAN-13, UPC-A, Code 39, SVG and eikogram projections — and what is planned: PDF417, FNC and GS1-128, more symbologies, bindings and the CLI.
+nav: roadmap
+-->
+<div class="container">
+  <header class="page-head">
+    <p class="eyebrow">Roadmap</p>
+    <h1>What is implemented, and what is planned</h1>
+    <p class="lede">
+      eikobar 0.1.0 stands up the super-model and the first four linear
+      symbologies. This page records the state as implemented, not as
+      aspiration: what exists in the crate, what is explicitly not
+      implemented, and the direction of travel.
+    </p>
+  </header>
+
+  <div class="prose">
+    <h2 id="implemented">Implemented in 0.1.0</h2>
+    <div class="roadmap-state">
+      <div class="state-card">
+        <h3>Super-model</h3>
+        <p>The <code>Bars</code> symbol and <code>BarDocument</code> label sheet.</p>
+        <ul>
+          <li>symbology, data, module row, element runs, quiet zones, checksum</li>
+          <li><code>Bars::new</code> enforces non-empty modules, minimum quiet zone and matching checksum algorithm</li>
+          <li>deterministic; no I/O; zero required dependencies</li>
+        </ul>
+      </div>
+      <div class="state-card">
+        <h3>Projection contract</h3>
+        <p><code>ToBars</code> / <code>FromBars</code> and the shared <code>LossReport</code>.</p>
+        <ul>
+          <li>faithful or loud reports with stable codes and details</li>
+          <li>projection and decode validation for every implemented symbology</li>
+          <li>optional <code>serde</code> derives on the super-model types</li>
+        </ul>
+      </div>
+      <div class="state-card">
+        <h3>Symbologies</h3>
+        <p>Encoders, constants, validation and decoding.</p>
+        <ul>
+          <li>Code 128: sets A/B/C, automatic minimum-symbol selection, SHIFT, latches, check symbol, stop pattern</li>
+          <li>EAN-13 and UPC-A: guards, L/G/R digit encodings, GS1 modulo-10 check digit</li>
+          <li>Code 39: basic 43-character form, 3:1 ratio, 10/10 quiet zone</li>
+        </ul>
+      </div>
+      <div class="state-card">
+        <h3>Projections</h3>
+        <p>Dependency-free SVG and the eikogram drawing lane.</p>
+        <ul>
+          <li><code>to_svg</code> and <code>document_to_svg</code> with validated colours and deterministic output</li>
+          <li><code>eikogram</code> feature: <code>Bars</code> → <code>eikogram::Drawing</code> (<code>eikogram::ToDrawing</code>)</li>
+          <li>MSRV 1.73, tested on stable and 1.73</li>
+        </ul>
+      </div>
+    </div>
+
+    <h2 id="not-implemented">Not implemented</h2>
+    <p>
+      The following are deliberately out of 0.1.0. They are listed so that no
+      consumer assumes them.
+    </p>
+    <ul>
+      <li>
+        <strong>PDF417</strong> — not implemented. PDF417 is a stacked
+        two-dimensional symbol (start/stop patterns, left/right row
+        indicators, codeword clusters and Reed–Solomon error correction over
+        rows) rather than a single linear module row. It needs its own format
+        model and is planned as a separate work item rather than a fifth
+        linear encoder; nothing in this site or crate emits a PDF417 symbol.
+      </li>
+      <li>
+        <strong>Code 128 function symbols</strong> — FNC1–FNC4 and GS1-128
+        application semantics are not encoded; a decoded symbol carrying an
+        FNC value is reported as <code>unsupported-symbol</code>.
+      </li>
+      <li>
+        <strong>Code 39 optional features</strong> — the modulo-43 check
+        character and the extended (full ASCII) mapping are not applied; the
+        basic encoder carries no check value.
+      </li>
+      <li>
+        <strong>Other linear symbologies</strong> — EAN-8, Code 93,
+        Interleaved 2 of 5 and Codabar are not implemented yet.
+      </li>
+      <li>
+        <strong>Rasterization</strong> — not in this crate. Raster output is
+        the eikopixel surface projection; eikobar stops at the drawing model.
+      </li>
+      <li>
+        <strong>Bindings and CLI</strong> — no Ruby, Python or TypeScript
+        binding and no <code>eikobar</code> command exist yet (the crate ships
+        an <code>svg</code> and a <code>label_sheet</code> example).
+      </li>
+      <li>
+        <strong>crates.io publication</strong> — the crate is at version
+        0.1.0 in <a href="https://github.com/eikobar/eikobar" rel="noopener" target="_blank">eikobar/eikobar</a>;
+        the first crates.io release is pending.
+      </li>
+    </ul>
+
+    <h2 id="next">Next</h2>
+    <ol>
+      <li>
+        <strong>Code 128 completeness</strong> — FNC1–FNC4 symbols and GS1-128
+        semantics, plus an explicit forced-set encoding entry point.
+      </li>
+      <li>
+        <strong>Code 39 completeness</strong> — optional modulo-43 check
+        character and the extended ASCII mapping.
+      </li>
+      <li>
+        <strong>More linear symbologies</strong> — EAN-8, Code 93,
+        Interleaved 2 of 5, Codabar, each projecting through the same
+        <code>Bars</code>.
+      </li>
+      <li>
+        <strong>PDF417</strong> — a stacked-symbol format model with its own
+        codeword and row structure, projecting through the eikomatrix matrix
+        super-model or a stacked-symbol model, with the linear family kept
+        linear.
+      </li>
+      <li>
+        <strong>Runtime bindings and the <code>eikobar</code> command</strong>
+        — the same split as the eikomatrix and eikopixel families, in sibling
+        repositories.
+      </li>
+      <li>
+        <strong>First crates.io release</strong> — 0.1.x once the initial
+        bring-up is reviewed.
+      </li>
+    </ol>
+
+    <h2 id="boundaries">Boundaries</h2>
+    <p>
+      eikobar is the linear bar-code super-model. Drawings belong to
+      <a href="https://www.eikogram.org/" rel="noopener" target="_blank">eikogram</a>,
+      raster surfaces to
+      <a href="https://www.eikopixel.org/" rel="noopener" target="_blank">eikopixel</a>,
+      and matrix symbols to
+      <a href="https://www.eikomatrix.org/" rel="noopener" target="_blank">eikomatrix</a>.
+      The <a href="https://github.com/claricle" rel="noopener" target="_blank">claricle</a>
+      organization is the suite and hub that composes the families.
+    </p>
+  </div>
+</div>
