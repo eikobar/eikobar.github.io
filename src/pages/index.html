@@ -1,0 +1,353 @@
+<!--
+title: eikobar — the linear bar-code super-model
+description: eikobar is the format-neutral super-model for linear bar codes: one Bars symbol — symbology, data, module and element structure, quiet zones, checksum — with ToBars / FromBars projections and Code 128, EAN-13, UPC-A and Code 39 encoders.
+nav: home
+-->
+<section class="hero">
+  <div class="hero-grid dotgrid" aria-hidden="true"></div>
+  <div class="hero-inner">
+    <p class="eyebrow">eikobar · the linear bar-code super-model</p>
+    <h1 class="hero-title">
+      One model. Every linear bar code is a<br />
+      <em>projection</em> away.
+    </h1>
+    <p class="hero-lede">
+      eikobar is the format-neutral super-model for linear (1-D) bar codes:
+      <strong>one model for the bar symbol</strong> — symbology, data, module
+      and element structure, quiet zones and checksum — and
+      <strong>projections strictly through the model</strong>.
+    </p>
+    <p class="hero-hub">
+      Each symbology owns its encodation, its guard patterns and its check
+      rule; the <code>Bars</code> is the shared meaning. SVG, the eikogram
+      Drawing Model and the eikopixel raster surface are projections of it.
+    </p>
+
+    <div class="hero-formats" role="list" aria-label="Supported symbologies">
+      <span class="fmt-chip fmt-code128" role="listitem">CODE 128</span>
+      <span class="fmt-link" aria-hidden="true">&#8596;</span>
+      <span class="fmt-chip fmt-ean13" role="listitem">EAN-13</span>
+      <span class="fmt-link" aria-hidden="true">&#8596;</span>
+      <span class="fmt-chip fmt-upca" role="listitem">UPC-A</span>
+      <span class="fmt-link" aria-hidden="true">&#8596;</span>
+      <span class="fmt-chip fmt-code39" role="listitem">CODE 39</span>
+    </div>
+
+    <div class="hero-actions">
+      <a class="cta-primary" href="#model">See the model</a>
+      <a class="cta-secondary" href="https://github.com/eikobar/eikobar" rel="noopener" target="_blank">
+        eikobar on GitHub
+      </a>
+    </div>
+
+    <figure class="hero-label">
+      <img
+        src="/examples/code128-hello.svg"
+        alt="Code 128 bar code encoding the word HELLO, rendered by the eikobar crate"
+        width="226"
+        height="80"
+      />
+      <figcaption class="hero-label-caption">
+        <span><code>Code128::encode("HELLO")</code></span>
+        <span>90 modules · quiet zone 10/10 · check 40</span>
+      </figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="container section" id="model" aria-label="The model flow">
+  <header class="section-head">
+    <p class="eyebrow">The model flow</p>
+    <h2>Symbologies project into one bar symbol</h2>
+    <p class="lede">
+      A format model implements <code>ToBars</code> and <code>FromBars</code>
+      and answers with the shared <code>LossReport</code> — faithful or loud.
+      The super-model carries no symbology private vocabulary, and the hub
+      composes <code>format → bars → format</code>.
+    </p>
+  </header>
+
+  <div class="flow" role="img" aria-label="Format models project through ToBars and FromBars into the Bars super-model; Bars projects to SVG and to the eikogram Drawing Model">
+    <div class="flow-row">
+      <div class="flow-node fmt-code128">Code 128<small>ISO/IEC 15417</small></div>
+      <div class="flow-node fmt-ean13">EAN-13<small>ISO/IEC 15420 · GS1</small></div>
+      <div class="flow-node fmt-upca">UPC-A<small>GS1</small></div>
+      <div class="flow-node fmt-code39">Code 39<small>ISO/IEC 16388</small></div>
+    </div>
+    <div class="flow-traits">
+      <span class="arrows">&#8597;</span>
+      <span>ToBars / FromBars · LossReport</span>
+    </div>
+    <div class="flow-row">
+      <div class="flow-node flow-hub">
+        Bars — the bar symbol super-model
+        <small>symbology · data · modules · elements · quiet zone · checksum</small>
+      </div>
+    </div>
+    <div class="flow-traits">
+      <span class="arrows">&#8597;</span>
+      <span>projections</span>
+    </div>
+    <div class="flow-row flow-targets">
+      <div class="flow-node">SVG document<small>to_svg</small></div>
+      <div class="flow-node">BarDocument<small>document_to_svg</small></div>
+      <div class="flow-node">eikogram::Drawing<small>feature = "eikogram"</small></div>
+      <div class="flow-node">eikopixel surface<small>raster lane</small></div>
+    </div>
+  </div>
+
+  <div class="rules">
+    <div class="rule">
+      <span class="rule-num">01</span>
+      <h3>One resolved bar symbol</h3>
+      <p>
+        Code 128, EAN-13, UPC-A, Code 39 — every symbology projects its symbol
+        onto the same <code>Bars</code>: the symbology, the data, the
+        dark/light module row, its element runs, the quiet zone on each side
+        and the check value.
+      </p>
+    </div>
+    <div class="rule">
+      <span class="rule-num">02</span>
+      <h3>Traits between model and symbology</h3>
+      <p>
+        A format model implements <code>ToBars</code> and <code>FromBars</code>
+        and carries a <code>LossReport</code>. A projection that cannot carry
+        a detail across says so; it never guesses.
+      </p>
+    </div>
+    <div class="rule">
+      <span class="rule-num">03</span>
+      <h3>The super-model is pure data</h3>
+      <p>
+        <code>Bars</code> is deterministic, dependency-free and performs no
+        I/O. The SVG renderer is a projection; the eikogram drawing projection
+        sits behind an optional feature.
+      </p>
+    </div>
+  </div>
+</section>
+
+<section class="container section" id="symbols" aria-label="The first symbologies">
+  <header class="section-head">
+    <p class="eyebrow">The first symbologies</p>
+    <h2>Real symbols, rendered by the crate</h2>
+    <p class="lede">
+      Every image on this page is the deterministic SVG projection of a symbol
+      encoded by <code>eikobar</code> 0.1.0 — no stock art, no mocked data.
+    </p>
+  </header>
+
+  <div class="symbol-grid">
+    <article class="symbol-card">
+      <div class="symbol-card-head">
+        <h3>Code 128</h3>
+        <span class="symbol-tag">ISO/IEC 15417</span>
+      </div>
+      <div class="symbol-art">
+        <img src="/examples/code128-hello.svg" alt="Code 128 symbol for HELLO" width="226" height="80" loading="lazy" />
+      </div>
+      <div class="symbol-card-body">
+        <p>
+          Sets A, B and C with automatic minimum-symbol set selection, SHIFT
+          and latches, the modulo-103 check symbol and the 13-module stop
+          pattern.
+        </p>
+        <ul class="symbol-meta">
+          <li>HELLO</li>
+          <li>start B</li>
+          <li>check 40</li>
+          <li>90 modules</li>
+          <li>quiet 10/10</li>
+        </ul>
+      </div>
+    </article>
+
+    <article class="symbol-card">
+      <div class="symbol-card-head">
+        <h3>EAN-13</h3>
+        <span class="symbol-tag">ISO/IEC 15420 · GS1</span>
+      </div>
+      <div class="symbol-art">
+        <img src="/examples/ean13-5901234123457.svg" alt="EAN-13 symbol for 5901234123457" width="226" height="80" loading="lazy" />
+      </div>
+      <div class="symbol-card-body">
+        <p>
+          13 digits in 95 modules: the L/G parity of the left half encodes the
+          first digit, with start, centre and end guards and a GS1 modulo-10
+          check digit.
+        </p>
+        <ul class="symbol-meta">
+          <li>5901234123457</li>
+          <li>check 7</li>
+          <li>95 modules</li>
+          <li>quiet 11/7</li>
+        </ul>
+      </div>
+    </article>
+
+    <article class="symbol-card">
+      <div class="symbol-card-head">
+        <h3>UPC-A</h3>
+        <span class="symbol-tag">GS1 General Specifications</span>
+      </div>
+      <div class="symbol-art">
+        <img src="/examples/upca-036000291452.svg" alt="UPC-A symbol for 036000291452" width="226" height="80" loading="lazy" />
+      </div>
+      <div class="symbol-card-body">
+        <p>
+          12 digits in 95 modules, six L digits, the centre guard, six R
+          digits, the end guard, and the GS1 modulo-10 check digit.
+        </p>
+        <ul class="symbol-meta">
+          <li>036000291452</li>
+          <li>check 2</li>
+          <li>95 modules</li>
+          <li>quiet 9/9</li>
+        </ul>
+      </div>
+    </article>
+
+    <article class="symbol-card">
+      <div class="symbol-card-head">
+        <h3>Code 39</h3>
+        <span class="symbol-tag">ISO/IEC 16388</span>
+      </div>
+      <div class="symbol-art">
+        <img src="/examples/code39-eikobar.svg" alt="Code 39 symbol for EIKOBAR" width="326" height="80" loading="lazy" />
+      </div>
+      <div class="symbol-card-body">
+        <p>
+          The basic 43-character form: nine elements per character, three wide
+          and six narrow at a 3:1 ratio, one-module gaps and <code>*</code>
+          delimiters.
+        </p>
+        <ul class="symbol-meta">
+          <li>EIKOBAR</li>
+          <li>7 characters</li>
+          <li>143 modules</li>
+          <li>quiet 10/10</li>
+        </ul>
+      </div>
+    </article>
+  </div>
+</section>
+
+<section class="container section" id="quickstart" aria-label="Quickstart">
+  <header class="section-head">
+    <p class="eyebrow">Quickstart</p>
+    <h2>Encode, project, decode</h2>
+    <p class="lede">
+      <code>eikobar</code> 0.1.0 is a Rust 2021 crate with no required
+      dependencies. Add it from the repository while the first crates.io
+      publication is pending.
+    </p>
+  </header>
+
+  <div class="code-block">
+    <div class="code-block-head"><span>Cargo.toml</span><span>eikobar 0.1.0 · optional features: serde, eikogram</span></div>
+<pre><code>[dependencies]
+eikobar = { git = "https://github.com/eikobar/eikobar" }</code></pre>
+  </div>
+
+  <div class="code-block">
+    <div class="code-block-head"><span>src/main.rs</span><span>Code 128 · ToBars · FromBars · SVG</span></div>
+<pre><code>use eikobar::{to_svg, Code128, FromBars, SvgOptions, ToBars};
+
+fn main() {
+    // Encode, project into the super-model, and decode back from it.
+    let symbol = Code128::encode("HELLO").unwrap();
+    let bars = symbol.to_bars().unwrap();
+
+    assert_eq!(bars.symbology, eikobar::Symbology::Code128);
+    assert_eq!(bars.width(), 90);
+    assert_eq!(bars.quiet_zone, eikobar::QuietZone::symmetric(10));
+    assert_eq!(bars.checksum.unwrap().value, 40);
+
+    let decoded = Code128::from_bars(&bars).unwrap();
+    assert_eq!(decoded, symbol);
+
+    // Render the deterministic SVG projection.
+    let svg = to_svg(&bars, &SvgOptions::default()).unwrap();
+    print!("{svg}");
+}</code></pre>
+  </div>
+
+  <div class="code-block">
+    <div class="code-block-head"><span>src/main.rs</span><span>EAN-13 · UPC-A · Code 39</span></div>
+<pre><code>use eikobar::{Code39, Ean13, FromBars, ToBars, UpcA};
+
+// Data digits: the GS1 modulo-10 check digit is computed.
+let ean = Ean13::encode("590123412345").unwrap();
+assert_eq!(ean.as_string(), "5901234123457");
+assert_eq!(Ean13::from_bars(&ean.to_bars().unwrap()).unwrap(), ean);
+
+let upc = UpcA::encode("03600029145").unwrap();
+assert_eq!(upc.as_string(), "036000291452");
+
+let code39 = Code39::encode("EIKOBAR").unwrap();
+assert_eq!(code39.width(), 143);
+assert_eq!(Code39::from_bars(&code39.to_bars().unwrap()).unwrap(), code39);
+
+// Invalid input is reported through the LossReport, not guessed.
+let report = Ean13::encode("5901234123458").unwrap_err();
+assert_eq!(report.code(), Some("checksum"));</code></pre>
+  </div>
+</section>
+
+<section class="container section" id="family" aria-label="The eikobar family">
+  <header class="section-head">
+    <p class="eyebrow">The stack</p>
+    <h2>One family, one super-model per domain</h2>
+    <p class="lede">
+      The program is organized by model family: a super-model per domain, format
+      models and projections in sibling repositories, and a suite and hub in
+      claricle.
+    </p>
+  </header>
+
+  <div class="stack-grid">
+    <a class="stack-card" href="https://github.com/eikobar" rel="noopener" target="_blank">
+      <strong>eikobar</strong>
+      <span>Linear bar codes — this super-model, the <code>eikobar</code> crate, and the site you are reading.</span>
+      <code>github.com/eikobar</code>
+    </a>
+    <a class="stack-card" href="https://www.eikogram.org/" rel="noopener" target="_blank">
+      <strong>eikogram</strong>
+      <span>The vector drawing super-model — the Eikogram Drawing Model, and the target of the optional <code>eikogram</code> projection.</span>
+      <code>www.eikogram.org</code>
+    </a>
+    <a class="stack-card" href="https://www.eikopixel.org/" rel="noopener" target="_blank">
+      <strong>eikopixel</strong>
+      <span>The raster super-model — the Eikogram Pixel Model, the raster surface.</span>
+      <code>www.eikopixel.org</code>
+    </a>
+    <a class="stack-card" href="https://www.eikomatrix.org/" rel="noopener" target="_blank">
+      <strong>eikomatrix</strong>
+      <span>The two-dimensional matrix-symbol super-model — the <code>Matrix</code> module grid and its quiet zone.</span>
+      <code>www.eikomatrix.org</code>
+    </a>
+    <a class="stack-card" href="https://github.com/claricle" rel="noopener" target="_blank">
+      <strong>claricle</strong>
+      <span>The suite and hub: the gem and command-line tool that compose the family libraries.</span>
+      <code>github.com/claricle</code>
+    </a>
+  </div>
+</section>
+
+<section class="container" aria-label="Documentation links">
+  <div class="cta-band">
+    <h2>Read the model, then render a symbol</h2>
+    <p>
+      The docs cover the <code>Bars</code> model, the projection traits, each
+      symbology and the diagnostic codes. The examples page shows real symbols
+      rendered by the crate alongside the code that produced them. The roadmap
+      states what is implemented and what is not — PDF417 among the latter.
+    </p>
+    <div class="cta-actions">
+      <a class="cta-primary" href="/docs/">Read the docs</a>
+      <a class="cta-secondary" href="/examples/">Browse examples</a>
+      <a class="cta-secondary" href="/roadmap/">See the roadmap</a>
+    </div>
+  </div>
+</section>

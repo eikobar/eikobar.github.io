@@ -1,0 +1,17 @@
+{
+  "name": "eikobar.github.io",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Public site for eikobar — the Eikobar Bar Symbol Model: the format-free linear bar-code super-model, the ToBars / FromBars projections, and the Code 128, EAN-13, UPC-A and Code 39 symbologies.",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "check": "node scripts/check.mjs",
+    "test": "node --test",
+    "dev": "node scripts/build.mjs && node scripts/serve.mjs",
+    "preview": "node scripts/serve.mjs"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}

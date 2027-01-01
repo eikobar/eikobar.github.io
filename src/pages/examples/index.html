@@ -1,0 +1,243 @@
+<!--
+title: Examples — eikobar
+description: Code samples and real rendered symbols for Code 128, EAN-13, UPC-A and Code 39 with the eikobar crate, including the SVG and label-sheet projections and the eikogram drawing projection.
+nav: examples
+-->
+<div class="container">
+  <header class="page-head">
+    <p class="eyebrow">Examples</p>
+    <h1>Code samples and rendered symbols</h1>
+    <p class="lede">
+      Each symbol below was encoded by <code>eikobar</code> 0.1.0, projected
+      to a <code>Bars</code> and rendered by the crate's SVG projection. The
+      snippet beside each image is the code that produced it.
+    </p>
+  </header>
+
+  <div class="example-stack">
+    <article class="example-item" id="code128">
+      <div>
+        <p class="eyebrow">Code 128 · ISO/IEC 15417</p>
+        <h2>Code 128 — sets A, B, C on demand</h2>
+        <p>
+          <code>HELLO</code> opens Start B (104), encodes H=40, E=37, L=44,
+          L=44, O=47, carries the check symbol 40 — computed as
+          <code>(104 + 40 + 2·37 + 3·44 + 4·44 + 5·47) mod 103 = 40</code> —
+          and closes with the 13-module stop pattern. The symbol is 90 modules
+          wide with a 10/10 quiet zone.
+        </p>
+        <div class="code-block">
+          <div class="code-block-head"><span>Rust</span><span>to_svg</span></div>
+<pre><code>use eikobar::{to_svg, Code128, SvgOptions, ToBars};
+
+let symbol = Code128::encode("HELLO").unwrap();
+assert_eq!(symbol.start_set(), eikobar::Code128Set::B);
+assert_eq!(symbol.symbols(), &amp;[40, 37, 44, 44, 47]);
+assert_eq!(symbol.checksum(), 40);
+
+let bars = symbol.to_bars().unwrap();
+assert_eq!(bars.width(), 90);
+let svg = to_svg(&amp;bars, &amp;SvgOptions::default()).unwrap();</code></pre>
+        </div>
+      </div>
+      <figure class="example-art">
+        <img src="/examples/code128-hello.svg" alt="Code 128 symbol for HELLO" width="226" height="80" />
+        <figcaption>HELLO · 90 modules · check 40 · quiet zone 10/10</figcaption>
+      </figure>
+    </article>
+
+    <article class="example-item" id="ean13">
+      <div>
+        <p class="eyebrow">EAN-13 · ISO/IEC 15420 · GS1</p>
+        <h2>EAN-13 — the check digit computed or verified</h2>
+        <p>
+          The first digit 5 selects the left parity <code>LGGLLG</code>; the
+          right half is always R patterns. Passing 12 data digits computes the
+          GS1 modulo-10 check digit (7); passing all 13 verifies it. The
+          symbol is 95 modules with quiet zones of 11 on the left and 7 on
+          the right — 113 modules in all.
+        </p>
+        <div class="code-block">
+          <div class="code-block-head"><span>Rust</span><span>encode · verify · to_bars</span></div>
+<pre><code>use eikobar::{Ean13, ToBars};
+
+let ean = Ean13::encode("590123412345").unwrap(); // check digit computed
+assert_eq!(ean.as_string(), "5901234123457");
+assert_eq!(ean.parity(), "LGGLLG");
+
+let full = Ean13::encode("5901234123457").unwrap(); // check digit verified
+assert_eq!(full, ean);
+
+let bars = ean.to_bars().unwrap();
+assert_eq!(bars.total_width(), 113); // 11 + 95 + 7
+
+// A wrong check digit is a loud LossReport.
+assert_eq!(Ean13::encode("5901234123458").unwrap_err().code(), Some("checksum"));</code></pre>
+        </div>
+      </div>
+      <figure class="example-art">
+        <img src="/examples/ean13-5901234123457.svg" alt="EAN-13 symbol for 5901234123457" width="226" height="80" />
+        <figcaption>5901234123457 · 95 modules · check 7 · quiet zone 11/7</figcaption>
+      </figure>
+    </article>
+
+    <article class="example-item" id="upca">
+      <div>
+        <p class="eyebrow">UPC-A · GS1 General Specifications</p>
+        <h2>UPC-A — twelve digits, no parity digit</h2>
+        <p>
+          <code>03600029145</code> is the classic eleven-digit example; the
+          GS1 modulo-10 rule computes the check digit 2, giving
+          <code>036000291452</code>. UPC-A shares the EAN-13 guard structure
+          (start <code>101</code>, centre <code>01010</code>, end
+          <code>101</code>) and the 95-module width, with a 9/9 quiet zone.
+        </p>
+        <div class="code-block">
+          <div class="code-block-head"><span>Rust</span><span>encode · to_svg</span></div>
+<pre><code>use eikobar::{to_svg, SvgOptions, ToBars, UpcA};
+
+let upc = UpcA::encode("03600029145").unwrap();
+assert_eq!(upc.as_string(), "036000291452");
+assert_eq!(upc.check_digit(), 2);
+
+let bars = upc.to_bars().unwrap();
+assert_eq!(bars.quiet_zone, eikobar::QuietZone::symmetric(9));
+let svg = to_svg(&amp;bars, &amp;SvgOptions::default()).unwrap();</code></pre>
+        </div>
+      </div>
+      <figure class="example-art">
+        <img src="/examples/upca-036000291452.svg" alt="UPC-A symbol for 036000291452" width="226" height="80" />
+        <figcaption>036000291452 · 95 modules · check 2 · quiet zone 9/9</figcaption>
+      </figure>
+    </article>
+
+    <article class="example-item" id="code39">
+      <div>
+        <p class="eyebrow">Code 39 · ISO/IEC 16388</p>
+        <h2>Code 39 — the basic 43-character form</h2>
+        <p>
+          Each character is nine elements (five bars, four spaces), three of
+          them wide at a 3:1 ratio, with a one-module gap between characters
+          and <code>*</code> delimiters at both ends. Seven characters span
+          143 modules: 15 modules per character including the two
+          <code>*</code> delimiters, plus eight one-module gaps.
+        </p>
+        <div class="code-block">
+          <div class="code-block-head"><span>Rust</span><span>basic Code 39</span></div>
+<pre><code>use eikobar::{to_svg, Code39, SvgOptions, ToBars};
+
+let symbol = Code39::encode("EIKOBAR").unwrap();
+assert_eq!(symbol.width(), 143); // 16·7 + 31
+
+let bars = symbol.to_bars().unwrap();
+assert_eq!(bars.quiet_zone, eikobar::QuietZone::symmetric(10));
+assert_eq!(bars.checksum, None); // basic form: no modulo-43 check
+
+let svg = to_svg(&amp;bars, &amp;SvgOptions::default()).unwrap();</code></pre>
+        </div>
+      </div>
+      <figure class="example-art">
+        <img src="/examples/code39-eikobar.svg" alt="Code 39 symbol for EIKOBAR" width="326" height="80" />
+        <figcaption>EIKOBAR · 143 modules · no check digit · quiet zone 10/10</figcaption>
+      </figure>
+    </article>
+  </div>
+
+  <div class="prose" style="margin-top: 3rem">
+    <h2 id="label-sheet">A label sheet document</h2>
+    <p>
+      A <code>BarDocument</code> collects symbols with captions and lays them
+      out as a label sheet. This image is the output of the crate's
+      <code>examples/label_sheet.rs</code>:
+    </p>
+  </div>
+
+  <div class="example-item" style="margin-top: 1rem">
+    <div>
+      <p class="eyebrow">BarDocument · document_to_svg</p>
+      <h2>Four symbologies on one sheet</h2>
+      <p>
+        Each item carries the symbol's caption; titles and captions are
+        XML-escaped, the layout is deterministic in module units, and the
+        sheet scales without loss through its <code>viewBox</code>.
+      </p>
+      <div class="code-block">
+        <div class="code-block-head"><span>Rust</span><span>label sheet</span></div>
+<pre><code>use eikobar::{
+    document_to_svg, BarDocument, Code128, Code39, Ean13, SvgOptions, ToBars, UpcA,
+};
+
+let mut document = BarDocument::new("Eikobar label sheet");
+document.push_with_caption(
+    Code128::encode("HELLO").unwrap().to_bars().unwrap(),
+    "(HELLO)",
+);
+document.push_with_caption(
+    Ean13::encode("5901234123457").unwrap().to_bars().unwrap(),
+    "(5901234123457)",
+);
+document.push_with_caption(
+    UpcA::encode("036000291452").unwrap().to_bars().unwrap(),
+    "(036000291452)",
+);
+document.push_with_caption(
+    Code39::encode("EIKOBAR").unwrap().to_bars().unwrap(),
+    "(EIKOBAR)",
+);
+
+let svg = document_to_svg(&amp;document, &amp;SvgOptions::default()).unwrap();</code></pre>
+      </div>
+    </div>
+    <figure class="example-art">
+      <img src="/examples/label-sheet.svg" alt="Label sheet with Code 128, EAN-13, UPC-A and Code 39 symbols and their captions" width="374" height="672" />
+      <figcaption>label-sheet.svg · 187 × 336 modules · four items</figcaption>
+    </figure>
+  </div>
+
+  <div class="prose" style="margin-top: 3rem">
+    <h2 id="decode">Decoding back through <code>FromBars</code></h2>
+    <p>
+      Every symbology round-trips: <code>FromBars</code> validates the
+      symbology, quiet zone, structure, guards or stop pattern, check value
+      and payload, and answers with a <code>LossReport</code> when any part
+      does not hold.
+    </p>
+    <pre><code>use eikobar::{Code128, Code39, Ean13, FromBars, ToBars, UpcA};
+
+let ean = Ean13::encode("5901234123457").unwrap();
+assert_eq!(Ean13::from_bars(&ean.to_bars().unwrap()).unwrap(), ean);
+
+let upc = UpcA::encode("036000291452").unwrap();
+assert_eq!(UpcA::from_bars(&upc.to_bars().unwrap()).unwrap(), upc);
+
+let c39 = Code39::encode("EIKOBAR").unwrap();
+assert_eq!(Code39::from_bars(&c39.to_bars().unwrap()).unwrap(), c39);
+
+let c128 = Code128::encode("A123456B").unwrap();
+let bars = c128.to_bars().unwrap();
+assert_eq!(Code128::from_bars(&bars).unwrap(), c128);
+
+// Corrupt the start symbol into a data symbol: the projection reports the
+// loss instead of guessing.
+let mut damaged = bars.clone();
+damaged.modules[..11]
+    .copy_from_slice(&amp;eikobar::code128::symbol_modules(0).unwrap());
+let report = Code128::from_bars(&amp;damaged).unwrap_err();
+assert_eq!(report.code(), Some("start-symbol"));</code></pre>
+    <h2 id="eikogram-projection">Projecting into the eikogram Drawing Model</h2>
+    <p>
+      With the optional <code>eikogram</code> feature, a <code>Bars</code>
+      becomes an <code>eikogram::Drawing</code> — the drawing super-model of
+      the vector family — with one filled rectangle per dark element:
+    </p>
+    <pre><code>// Cargo.toml: eikobar = { git = "https://github.com/eikobar/eikobar", features = ["eikogram"] }
+use eikobar::{Code39, ToBars};
+use eikobar::eikogram::{to_drawing, DrawingOptions};
+
+let bars = Code39::encode("A").unwrap().to_bars().unwrap();
+let drawing = to_drawing(&amp;bars, &amp;DrawingOptions::default()).unwrap();
+assert_eq!(drawing.canvas.width, 67.0);
+assert_eq!(drawing.canvas.height, 40.0);
+assert!(!drawing.items.is_empty());</code></pre>
+  </div>
+</div>
