@@ -178,7 +178,7 @@ describe('eikobar site build', () => {
     }
   });
 
-  test('roadmap marks PDF417 and the remaining work as not implemented', () => {
+  test('roadmap marks the remaining work as not implemented', () => {
     const html = read('roadmap/index.html');
     assert.ok(html.includes('PDF417'));
     assert.ok(html.includes('Not implemented'));
